@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>고도-산소 시뮬레이터</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Noto+Sans+KR:wght@400..800&display=swap">
+<style>
+/* VOICE 연구 발표 — 사용자의 Frequency 앱처럼 조용한 학습지 톤
+   IDEA 차가운 종이 바탕 위 흰 슬라이드 한 장, 그 안에 실제로 돌아가는 고도-산소 시뮬레이터
+   PICTURE 슬라이드마다 그래프·큰 숫자, 4번 슬라이드는 조작 가능한 시뮬레이터
+   COLOUR 바탕 #F3F5F8, 흰 면, 잉크 #1A2030, 파란 펜 #2B54D9, 위험 값만 빨간 펜 #D2392F
+   TYPE Noto Sans KR + 숫자는 Inter
+   LAYOUT 1600×900 슬라이드를 화면에 맞춰 축소, 아래에 이동·노트 바 / 휴대폰도 같은 비율로 축소 */
+:root{--bg:#F3F5F8;--surface:#FFFFFF;--s2:#EEF1F5;--line:#E3E7ED;--line2:#CDD3DD;--ink:#1A2030;--ink2:#4E5869;--ink3:#848D9D;--acc:#2B54D9;--acc2:#1F43B8;--accs:#E9EEFD;--red:#D2392F;--reds:#FCEDEB;--green:#16805A;--greens:#E2F3EA;--ui:'Noto Sans KR','Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;--num:'Inter','Noto Sans KR',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--ui);-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.n{font-family:var(--num);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+html,body{background:var(--bg)}
+.vp{position:fixed;inset:0;overflow:hidden}
+.stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:center center}
+.page{position:absolute;inset:0;background:var(--surface);border-radius:28px;box-shadow:0 2px 24px rgba(26,32,48,.06);padding:26px 40px 18px;display:flex;flex-direction:column;gap:16px}
+.fsmode .page{border-radius:0;box-shadow:none}
+.fsmode .vp{background:var(--surface)}
+p,h1{margin:0}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;border-bottom:2px solid var(--line);padding-bottom:14px}
+.top .k{font-size:17px;font-weight:700;color:var(--acc)}
+.top h1{font-size:38px;font-weight:800;letter-spacing:-.02em;line-height:1.2;margin-top:2px}
+.tb{display:flex;gap:8px}
+.tb button{border:none;border-radius:10px;background:var(--s2);min-height:44px;padding:0 16px;font-size:16px;font-weight:600;color:var(--ink2);cursor:pointer}
+.tb button:hover{background:var(--line);color:var(--ink)}
+.fsmode .tb{display:none}
+.row{display:flex;gap:22px}
+.col{display:flex;flex-direction:column}
+.fig{position:relative;flex:1;min-height:0;background:var(--surface);border-radius:18px;box-shadow:inset 0 0 0 1px var(--line)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:19px var(--ui);fill:var(--ink3)}
+.n{font-family:var(--num);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.acc{color:var(--acc)}
+.panel{width:470px;background:var(--s2);border-radius:18px;overflow:hidden}
+.big{padding:16px 24px;background:var(--accs)}
+.big .lb{font-size:20px;color:var(--ink2);font-weight:600}
+.big .v{font-size:56px;font-weight:800;line-height:1.05;margin-top:2px}
+.big .r{font-size:19px;color:var(--ink2);margin-top:4px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 24px;border-top:1px solid var(--line);align-items:baseline}
+.kv span{font-size:19px;color:var(--ink3)}
+.kv b{font-size:24px;font-weight:700;text-align:right}
+.kv i{grid-column:1/-1;font-style:normal;font-size:17px;color:var(--ink3)}
+.zone{margin:auto 0 0;padding:12px 24px;border-top:1px solid var(--line);font-size:19px;font-weight:700}
+.zone.ok{color:var(--green)}.zone.warn{color:var(--red)}
+.ctl{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;background:var(--s2);border-radius:18px;padding:16px 24px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:17px;color:var(--ink3);margin-bottom:4px}
+.ctl label b{color:var(--ink);font-size:20px}
+.ctl input[type=range]{width:100%;height:36px;accent-color:var(--acc);margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:none;border-radius:10px;background:var(--surface);padding:0 15px;min-height:46px;font-size:17px;font-weight:600;color:var(--ink2);cursor:pointer;font-variant-numeric:tabular-nums}
+.seg button:hover{color:var(--ink);background:var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.seg button kbd{font:600 13px var(--num);color:var(--ink3);margin-left:6px}
+.seg button[aria-pressed=true] kbd{color:#AFC1F5}
+.keys{font-size:15px;color:var(--ink3);text-align:center}
+.keys b{color:var(--ink2)}
+</style>
+</head>
+<body>
+<div class="vp" id="vp"><div class="stage" id="stage"><main class="page">
+<div class="top"><div><p class="k">물질과 에너지 탐구 · 이창민</p><h1>고도-산소 시뮬레이터</h1></div>
+<div class="tb"><button type="button" id="reset">처음으로 (R)</button><button type="button" id="fs">전체 화면 (F)</button></div></div>
+<div class="row" style="flex:1;min-height:0">
+<div class="fig"><svg id="simChart" role="img" aria-label="고도에 따른 산소 분압 곡선"></svg></div>
+<div class="col panel">
+<div class="big"><p class="lb" id="bigK">들숨 산소 분압 (L2)</p><p class="n v acc" id="bigV">–</p><p class="r" id="bigR"></p></div>
+<div class="kv"><span>기압</span><b class="n" id="sP"></b><i class="n" id="sP2"></i></div>
+<div class="kv"><span>바깥 기온 (표준대기)</span><b class="n" id="sT"></b></div>
+<div class="kv"><span>산소 분자 농도 n/V</span><b class="n" id="sN"></b><i id="sN2"></i></div>
+<div class="kv"><span>밀봉 봉지 부피 (등온)</span><b class="n" id="sB"></b></div>
+<div class="kv"><span>공기 기준 등가 고도</span><b class="n" id="sE"></b></div>
+<p id="zone" class="zone"></p>
+</div>
+</div>
+<div class="ctl">
+<div><label for="alt">고도 <b class="n" id="altV"></b></label><input type="range" id="alt" min="0" max="65000" step="500" value="0"><div class="seg" id="altChips"></div></div>
+<div><label>들이마시는 산소 FiO₂ <b class="n" id="fiV"></b></label><div class="seg" id="fiChips"></div><label style="margin-top:10px">계산 모델</label><div class="seg" id="modelSeg"></div></div>
+</div>
+<p class="keys">단축키 · <b>1~6</b> 고도 · <b>Q W E</b> 산소 21·50·100% · <b>A S D</b> 모델 L1·L2·L3 · <b>← →</b> 1,000 ft · <b>R</b> 처음으로 · <b>F</b> 전체 화면</p>
+</main></div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(v,d=0)=>v.toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const FT=0.3048,P0=101325,T0=288.15,LR=0.0065,EX=5.25588,P11=22632.06,HS=6341.62,MM=133.322,PH2O=47,PACO2=40,RQ=0.8,XAIR=0.2095,RG=8.314462;
+const pres=h=>h<=11000?P0*Math.pow(1-LR*h/T0,EX):P11*Math.exp(-(h-11000)/HS);
+const temp=h=>h<=11000?T0-LR*h:216.65;
+const po2=(m,fi,pb)=>m===1?fi*pb:m===2?fi*(pb-PH2O):fi*(pb-PH2O)-PACO2*(fi+(1-fi)/RQ);
+const pbAt=ft=>pres(ft*FT)/MM;
+function solveAlt(m,fi,target){let lo=0,hi=30000;if(po2(m,fi,pbAt(0))<=target)return 0;for(let i=0;i<70;i++){const mid=(lo+hi)/2;po2(m,fi,pres(mid)/MM)>target?lo=mid:hi=mid}return lo/FT}
+
+
+function plot(svg,opt){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const ml=64,mr=20,mt=44,mb=44,w=W-ml-mr,h=H-mt-mb,xmax=65000;
+  const X=ft=>ml+ft/xmax*w,Y=v=>mt+h-Math.max(0,Math.min(opt.ymax,v))/opt.ymax*h;
+  const path=fn=>{let d='';for(let f=0;f<=xmax;f+=250)d+=(d?'L':'M')+X(f).toFixed(1)+' '+Y(fn(f)).toFixed(1);return d};
+  let g='';
+  for(const t of opt.yt)g+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(t)}" y2="${Y(t)}" stroke="#E3E7ED"/><text x="${ml-10}" y="${Y(t)+5}" text-anchor="end">${opt.yf(t)}</text>`;
+  for(const f of [0,10000,20000,30000,40000,50000,60000])g+=`<text x="${X(f)}" y="${H-mb+24}" text-anchor="middle">${f/1000}k</text>`;
+  g+=`<text x="${W-mr}" y="${H-4}" text-anchor="end">고도 (ft)</text><text x="${ml-56}" y="${mt-22}">${opt.yl}</text>`;
+  for(const [f,t,a] of [[8000,'객실 기준','start'],[63000,'암스트롱 한계','end']])g+=`<line x1="${X(f)}" x2="${X(f)}" y1="${mt}" y2="${mt+h}" stroke="#CDD3DD" stroke-dasharray="4 6"/><text x="${X(f)+(a==='end'?-6:6)}" y="${mt+16}" text-anchor="${a}">${t}</text>`;
+  g+=opt.extra?opt.extra(X,Y,path):'';
+  g+=`<line x1="${ml}" x2="${W-mr}" y1="${mt+h}" y2="${mt+h}" stroke="#1A2030" stroke-width="1.5"/>`;
+  svg.innerHTML=g;
+}
+const lab=(x,y,t,c,a='start',s=17)=>(s=Math.round(s*1.15),0)||`<text x="${x}" y="${y}" text-anchor="${a}" style="fill:${c};font-size:${s}px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:5px">${t}</text>`;
+
+// ---------- 시뮬레이터 ----------
+const DEF={ft:0,fi:XAIR,m:2};const st={...DEF};
+$('altChips').innerHTML=[[0,'해수면'],[8000,'객실 8,000'],[18000,'18,000'],[35000,'순항 35,000'],[40000,'40,000'],[63000,'63,000']].map(([v,t])=>`<button type="button" data-v="${v}">${t}</button>`).join('');
+$('fiChips').innerHTML=[[20.95,'공기 21%'],[50,'50%'],[100,'산소 100%']].map(([v,t])=>`<button type="button" data-v="${v}">${t}</button>`).join('');
+$('modelSeg').innerHTML=[[1,'L1 돌턴'],[2,'L2 +수증기'],[3,'L3 +CO₂']].map(([v,t])=>`<button type="button" data-v="${v}">${t}</button>`).join('');
+function drawSim(){plot($('simChart'),{ymax:170,yt:[0,40,80,120,160],yf:t=>t,yl:'산소 분압 (mmHg)',extra:(X,Y,path)=>{
+  const ref=po2(st.m,XAIR,pbAt(0));
+  let g=`<line x1="${X(0)}" x2="${X(65000)}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="#2B54D9" stroke-dasharray="6 6" opacity=".55"/>`+lab(X(65000),Y(ref)-8,`해수면 공기 ${ref.toFixed(1)}`,'#2B54D9','end',15);
+  if(st.m!==1)g+=`<path d="${path(f=>po2(1,XAIR,pbAt(f)))}" fill="none" stroke="#848D9D" stroke-width="2" stroke-dasharray="3 5"/>`+lab(X(11000)+10,Y(po2(1,XAIR,pbAt(11000)))-14,'L1 공기 (비교용)','#848D9D','start',14);
+  g+=`<path d="${path(f=>po2(st.m,XAIR,pbAt(f)))}" fill="none" stroke="#2B54D9" stroke-width="4"/>`;
+  g+=`<path d="${path(f=>po2(st.m,1,pbAt(f)))}" fill="none" stroke="#D2392F" stroke-width="4"/>`;
+  if(Math.abs(st.fi-XAIR)>.001&&Math.abs(st.fi-1)>.001)g+=`<path d="${path(f=>po2(st.m,st.fi,pbAt(f)))}" fill="none" stroke="#1A2030" stroke-width="2.5"/>`;
+  const be=solveAlt(st.m,1,ref);
+  g+=`<circle cx="${X(be)}" cy="${Y(ref)}" r="7" fill="#D2392F" stroke="#fff" stroke-width="3"/>`+lab(X(be)-12,Y(ref)+26,`100% 산소 한계 ${fmt(Math.round(be/100)*100)} ft`,'#D2392F','end',16);
+  g+=lab(X(4000)+12,Y(po2(st.m,XAIR,pbAt(4000)))-14,'공기 21%','#2B54D9')+lab(X(47000),Y(po2(st.m,1,pbAt(47000)))-12,'산소 100%','#D2392F')+lab(X(9000),Y(170)+40,'↑ 산소 100%는 저고도에서 그래프 위로 벗어남','#D2392F','start',14);
+  const cv=po2(st.m,st.fi,pbAt(st.ft));
+  g+=`<line x1="${X(st.ft)}" x2="${X(st.ft)}" y1="44" y2="${Y(0)}" stroke="#1A2030" stroke-width="1.5"/><circle cx="${X(st.ft)}" cy="${Y(cv)}" r="9" fill="#1A2030" stroke="#fff" stroke-width="3"/>`;
+  return g}})}
+function upd(){
+  const h=st.ft*FT,p=pres(h),pb=p/MM,T=temp(h);
+  $('alt').value=st.ft;$('altV').textContent=fmt(st.ft)+' ft · '+fmt(h/1000,1)+' km';
+  $('fiV').textContent=(st.fi===XAIR?'20.95':fmt(st.fi*100))+'%';
+  const v=po2(st.m,st.fi,pb),base=po2(st.m,XAIR,pbAt(0));
+  $('bigK').textContent=['','산소 분압 (L1)','들숨 산소 분압 (L2)','폐포 산소 분압 (L3)'][st.m];
+  $('bigV').textContent=v>0?fmt(v,1)+' mmHg':'모델 범위 밖';
+  $('bigR').textContent=v>0?`해수면 공기의 ${fmt(v/base*100)}% · ${fmt(v/760,3)} atm`:'PaCO₂ 고정 가정이 맞지 않는 구간';
+  $('sP').textContent=fmt(p/P0,3)+' atm';$('sP2').textContent=fmt(p/1000,2)+' kPa · '+fmt(pb,1)+' mmHg';
+  $('sT').textContent=fmt(T-273.15,1).replace('-','−')+' °C';
+  const n=st.fi*p/(RG*T),n0=XAIR*P0/(RG*T0);
+  $('sN').textContent=fmt(n,2)+' mol/m³';$('sN2').textContent=`해수면 공기의 ${fmt(n/n0*100)}% (기압 비율 ${fmt(p/P0*100,1)}%)`;
+  $('sB').textContent='× '+fmt(P0/p,2);
+  const eq=v>0?solveAlt(st.m,XAIR,v):null;$('sE').textContent=eq===null?'–':eq===0?'해수면 이상':fmt(Math.round(eq/100)*100)+' ft';
+  const z=$('zone');z.className='zone '+(st.ft<=8000?'ok':'warn');
+  z.textContent=st.ft>=63000?'암스트롱 한계: 체온에서 체액이 끓는 고도':st.ft>40000?'40,000 ft 초과: 100% 산소로도 부족, 가압 호흡 필요':st.ft>=15000?'15,000 ft 이상: 승객 산소마스크 기준 초과':st.ft>8000?'객실 기준(8,000 ft) 초과':'객실 기준(8,000 ft) 이내';
+  for(const [id,val] of [['altChips',st.ft],['fiChips',+(st.fi*100).toFixed(2)],['modelSeg',st.m]])for(const b of $(id).children)b.setAttribute('aria-pressed',String(+b.dataset.v===val));
+  drawSim();
+}
+$('alt').addEventListener('input',e=>{st.ft=+e.target.value;upd()});
+$('altChips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.ft=+b.dataset.v;upd()}});
+$('fiChips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.fi=+b.dataset.v/100;upd()}});
+$('modelSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.m=+b.dataset.v;upd()}});
+
+
+// 키 힌트
+[['altChips',['1','2','3','4','5','6']],['fiChips',['Q','W','E']],['modelSeg',['A','S','D']]].forEach(([id,ks])=>[...$(id).children].forEach((b,i)=>b.insertAdjacentHTML('beforeend',`<kbd>${ks[i]}</kbd>`)));
+// 화면 맞춤
+const vp=$('vp'),stage=$('stage');
+function fit(){
+  const W=vp.clientWidth,H=vp.clientHeight;if(!W||!H)return;
+  let sw=1600,sh=900;const r=H/W;
+  if(r>900/1600)sh=Math.min(1250,Math.round(1600*r));else sw=Math.min(2200,Math.round(900/r));
+  const sc=Math.min(W/sw,H/sh)*(document.body.classList.contains('fsmode')?1:0.97);
+  stage.style.width=sw+'px';stage.style.height=sh+'px';
+  stage.style.transform=`translate(-50%,-50%) scale(${Math.max(.1,sc)})`;
+  upd();
+}
+async function toggleFS(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch(e){}}
+document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle('fsmode',!!document.fullscreenElement);requestAnimationFrame(fit)});
+$('fs').onclick=toggleFS;
+$('reset').onclick=()=>{Object.assign(st,DEF);upd()};
+const ALTS=[0,8000,18000,35000,40000,63000];
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key.toLowerCase();
+  if(k>='1'&&k<='6'){st.ft=ALTS[+k-1];upd()}
+  else if(k==='q'||k==='w'||k==='e'){st.fi={q:XAIR,w:.5,e:1}[k];upd()}
+  else if(k==='a'||k==='s'||k==='d'){st.m={a:1,s:2,d:3}[k];upd()}
+  else if(k==='r'){Object.assign(st,DEF);upd()}
+  else if(k==='f'){toggleFS()}
+  else if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&e.target.id!=='alt'){e.preventDefault();st.ft=Math.max(0,Math.min(65000,st.ft+(e.key==='ArrowRight'?1000:-1000)));upd()}
+});
+new ResizeObserver(fit).observe(vp);
+fit();
+}
+</script>
+</body>
+</html>
